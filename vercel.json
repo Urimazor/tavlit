@@ -3,5 +3,8 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "dist",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "github": {
+    "silent": true
+  }
 }
