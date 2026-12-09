@@ -1997,8 +1997,27 @@ dialog.ask p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(-
     });
     let vmin = Math.min(...vals), vmax = Math.max(...vals);
     if (col.reverse) vals.forEach((v, i) => vals[i] = vmax + vmin - v);
+    // spread of the colours (section 7): even = 0 splits the value range into equal parts (as before), so a value
+    // that sits mostly near its ends (a fade) gives big first and last colours; even = 1 ranks the pieces, so each
+    // colour covers about the same number of pieces along the transition (equal values stay together). ends
+    // (-1..1) then grows the first and last colours (> 0) or the middle ones (< 0).
+    const ev = Math.max(0, Math.min(1, col.even || 0)), ends = Math.max(-1, Math.min(1, col.ends || 0));
+    const tv = vals.map(v => vmax - vmin < 1e-9 ? 0 : (v - vmin) / (vmax - vmin));
+    if (ev > 0 && col.by !== 'random') {
+      const ord = vals.map((v, i) => i).sort((a, b) => vals[a] - vals[b]), n = ord.length, eps = 1e-6 * Math.max(1e-9, vmax - vmin);
+      for (let i = 0; i < n;) {
+        let j = i; while (j + 1 < n && vals[ord[j + 1]] - vals[ord[i]] <= eps) j++;
+        const rk = n > 1 ? ((i + j) / 2) / (n - 1) : 0;
+        for (let q = i; q <= j; q++) tv[ord[q]] = (1 - ev) * tv[ord[q]] + ev * rk;
+        i = j + 1;
+      }
+    }
+    if (ends && col.by !== 'random') {
+      const g = Math.pow(3, ends);   // > 1 pulls values out to both ends, < 1 into the middle
+      tv.forEach((t, i) => tv[i] = t < 0.5 ? 0.5 * Math.pow(2 * t, g) : 1 - 0.5 * Math.pow(2 - 2 * t, g));
+    }
     pieces.forEach((c, i) => {
-      let k = vmax - vmin < 1e-9 ? 0 : Math.floor(((vals[i] - vmin) / (vmax - vmin)) * nb);
+      let k = vmax - vmin < 1e-9 ? 0 : Math.floor(tv[i] * nb);
       if (col.by === 'random') k = Math.floor(vals[i] * nb);
       c.band = Math.max(0, Math.min(nb - 1, k));
     });
@@ -3593,6 +3612,7 @@ function normalize(s) {
   s.tess.warp = Object.assign(clone(PR.TESS.warp), s.tess.warp || {});
   s.frame.hang = Object.assign({ on: true, head: 8.5, shank: 4.5, headH: 3, slot: 9 }, s.frame.hang || {});
   if (!Array.isArray(s.color.bands) || !s.color.bands.length) s.color.bands = base.color.bands;
+  if (!(s.color.even >= 0)) s.color.even = 0; if (!(Math.abs(s.color.ends) <= 1)) s.color.ends = 0;   // colour spread: older designs keep their split
   s.name = s.name || 'עיצוב חדש';
   return s;
 }
@@ -3734,6 +3754,7 @@ function savePatternRow() {
   return el('div', { class: 'btn-row' }, inp, el('button', { class: 'btn small', onclick: save }, 'שמור כתבנית'));
 }
 const SURF = [['flat', 'שטוח'], ['dome', 'כיפה'], ['bowl', 'קערה'], ['cone', 'חרוט'], ['ring', 'טבעת'], ['wave', 'גל'], ['ripple', 'אדוות'], ['tilt', 'שיפוע'], ['noise', 'אורגני']];
+const SPREAD = [['לפי הערך', 0, 0], ['שווה', 1, 0], ['קצוות גדולים', 1, 0.6], ['אמצע גדול', 1, -0.6]];   // [label, color.even, color.ends]
 const MOVEMODE = [['radial', 'מעגלי (רדיאלי)'], ['linear', 'ליניארי, מצד לצד']];
 const CUTBY = [['field', 'לפי התנועה'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
 const COLBY = [['height', 'לפי גובה'], ['gradient', 'מעבר'], ['radial', 'מהמרכז'], ['field', 'לפי תנועה'], ['random', 'אקראי']];
@@ -3932,6 +3953,13 @@ function renderPanel() {
     col.by === 'gradient' ? slider('כיוון המעבר', '', 'color.angle', -180, 180, 1, '°') : null,
     s.move.mode === 'linear' && (col.by === 'height' || col.by === 'radial') ? el('p', { class: 'hint' }, `התנועה בפרק 5 ליניארית, אבל הצבעים נקבעים כרגע ${col.by === 'height' ? 'לפי הגובה (ובכיפה זה יוצא בטבעות)' : 'מהמרכז החוצה'}. כדי שהצבעים יעברו מצד לצד יחד עם התנועה, בחר "לפי תנועה".`) : null,
     col.by === 'random' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { col.seed = (col.seed || 1) + 1; commit(); schedule(); } }, 'ערבב מחדש')) : null,
+    ...(col.by !== 'random' && col.bands.length > 1 ? [
+      el('div', { class: 'field-label' }, 'פריסת הצבעים'),
+      el('div', { class: 'chips', role: 'group', 'aria-label': 'פריסת הצבעים' }, SPREAD.map(([text, e, n]) =>
+        el('button', { class: 'chip', 'aria-pressed': String((col.even || 0) === e && (col.ends || 0) === n), onclick: () => { col.even = e; col.ends = n; commit(); renderPanel(); schedule(); } }, text))),
+      slider('אחידות', '0 = לפי הערך עצמו, 1 = כל צבע מכסה בערך אותו מספר חלקים לאורך המעבר', 'color.even', 0, 1, 0.05, ''),
+      slider('קצוות או אמצע', 'חיובי = הצבע הראשון והאחרון גדולים יותר, שלילי = צבעי האמצע גדולים יותר', 'color.ends', -1, 1, 0.05, '')
+    ] : []),
     el('div', { class: 'field-label' }, 'רצועות, מהנמוך לגבוה'),
     el('div', { class: 'btn-row' }, bandBtns, el('button', { class: 'btn small', title: 'הפוך סדר', onclick: () => { col.bands.reverse(); selBand = col.bands.length - 1 - selBand; commit(); renderPanel(); schedule(); } }, '⇄')),
     swatchGrid(col.bands[selBand], c => { col.bands[selBand] = c; commit(); renderPanel(); schedule(); }),

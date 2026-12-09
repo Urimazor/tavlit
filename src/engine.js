@@ -1697,8 +1697,27 @@
     });
     let vmin = Math.min(...vals), vmax = Math.max(...vals);
     if (col.reverse) vals.forEach((v, i) => vals[i] = vmax + vmin - v);
+    // spread of the colours (section 7): even = 0 splits the value range into equal parts (as before), so a value
+    // that sits mostly near its ends (a fade) gives big first and last colours; even = 1 ranks the pieces, so each
+    // colour covers about the same number of pieces along the transition (equal values stay together). ends
+    // (-1..1) then grows the first and last colours (> 0) or the middle ones (< 0).
+    const ev = Math.max(0, Math.min(1, col.even || 0)), ends = Math.max(-1, Math.min(1, col.ends || 0));
+    const tv = vals.map(v => vmax - vmin < 1e-9 ? 0 : (v - vmin) / (vmax - vmin));
+    if (ev > 0 && col.by !== 'random') {
+      const ord = vals.map((v, i) => i).sort((a, b) => vals[a] - vals[b]), n = ord.length, eps = 1e-6 * Math.max(1e-9, vmax - vmin);
+      for (let i = 0; i < n;) {
+        let j = i; while (j + 1 < n && vals[ord[j + 1]] - vals[ord[i]] <= eps) j++;
+        const rk = n > 1 ? ((i + j) / 2) / (n - 1) : 0;
+        for (let q = i; q <= j; q++) tv[ord[q]] = (1 - ev) * tv[ord[q]] + ev * rk;
+        i = j + 1;
+      }
+    }
+    if (ends && col.by !== 'random') {
+      const g = Math.pow(3, ends);   // > 1 pulls values out to both ends, < 1 into the middle
+      tv.forEach((t, i) => tv[i] = t < 0.5 ? 0.5 * Math.pow(2 * t, g) : 1 - 0.5 * Math.pow(2 - 2 * t, g));
+    }
     pieces.forEach((c, i) => {
-      let k = vmax - vmin < 1e-9 ? 0 : Math.floor(((vals[i] - vmin) / (vmax - vmin)) * nb);
+      let k = vmax - vmin < 1e-9 ? 0 : Math.floor(tv[i] * nb);
       if (col.by === 'random') k = Math.floor(vals[i] * nb);
       c.band = Math.max(0, Math.min(nb - 1, k));
     });

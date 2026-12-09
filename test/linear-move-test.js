@@ -34,4 +34,13 @@ ok([...rows.values()].every(g => g.every(x => x === g[0])) && new Set([...rows.v
 // 4. vortex in linear mode still swirls, weighted side to side
 const w = J(l); w.move.points = [{ type: 'vortex', x: -150, y: 0, strength: 1, radius: 50, fade: 200, opening: 0, angle: 0 }]; const mw = E.build(w);
 ok(mw.pieces.some(c => c.fm > 0.1) && mw.pieces.filter(c => c.c[0] > 110).every(c => c.fm < 1e-9), 'linear vortex: fades out past radius+fade');
+// 5. colour spread: even = 1 gives each colour about the same number of pieces; ends > 0 grows the outer ones
+const cnt = o => { const k = new Array(4).fill(0); E.build(o).pieces.forEach(c => k[c.band]++); return k; };
+const e0 = J(l); e0.tess.type = 'voronoi'; e0.tess.size = 22; e0.move.points[0].fade = 300;
+const k0 = cnt(e0), e1 = J(e0); e1.color.even = 1; const k1 = cnt(e1), e2 = J(e1); e2.color.ends = 0.6; const k2 = cnt(e2), e3 = J(e1); e3.color.ends = -0.6; const k3 = cnt(e3);
+console.log('   counts by value', k0.join(','), ' even', k1.join(','), ' ends', k2.join(','), ' middle', k3.join(','));
+const spread = k => Math.max(...k) - Math.min(...k);
+ok(spread(k1) < spread(k0) && spread(k1) <= Math.ceil(k1.reduce((a, b) => a + b) * 0.12), 'even spread: bands about equal');
+ok(k2[0] + k2[3] > k1[0] + k1[3] && k3[1] + k3[2] > k1[1] + k1[2], 'ends / middle grow the right bands');
+const z = J(e0); z.color.even = 0; z.color.ends = 0; ok(cnt(z).join() === k0.join(), 'even 0 / ends 0 == as before');
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
