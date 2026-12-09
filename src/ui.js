@@ -40,6 +40,7 @@ function normalize(s) {
   s.tess.warp = Object.assign(clone(PR.TESS.warp), s.tess.warp || {});
   s.frame.hang = Object.assign({ on: true, head: 8.5, shank: 4.5, headH: 3, slot: 9 }, s.frame.hang || {});
   if (!Array.isArray(s.color.bands) || !s.color.bands.length) s.color.bands = base.color.bands;
+  if (!(s.color.even >= 0)) s.color.even = 0; if (!(Math.abs(s.color.ends) <= 1)) s.color.ends = 0;   // colour spread: older designs keep their split
   s.name = s.name || 'עיצוב חדש';
   return s;
 }
@@ -181,6 +182,7 @@ function savePatternRow() {
   return el('div', { class: 'btn-row' }, inp, el('button', { class: 'btn small', onclick: save }, 'שמור כתבנית'));
 }
 const SURF = [['flat', 'שטוח'], ['dome', 'כיפה'], ['bowl', 'קערה'], ['cone', 'חרוט'], ['ring', 'טבעת'], ['wave', 'גל'], ['ripple', 'אדוות'], ['tilt', 'שיפוע'], ['noise', 'אורגני']];
+const SPREAD = [['לפי הערך', 0, 0], ['שווה', 1, 0], ['קצוות גדולים', 1, 0.6], ['אמצע גדול', 1, -0.6]];   // [label, color.even, color.ends]
 const MOVEMODE = [['radial', 'מעגלי (רדיאלי)'], ['linear', 'ליניארי, מצד לצד']];
 const CUTBY = [['field', 'לפי התנועה'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
 const COLBY = [['height', 'לפי גובה'], ['gradient', 'מעבר'], ['radial', 'מהמרכז'], ['field', 'לפי תנועה'], ['random', 'אקראי']];
@@ -379,6 +381,13 @@ function renderPanel() {
     col.by === 'gradient' ? slider('כיוון המעבר', '', 'color.angle', -180, 180, 1, '°') : null,
     s.move.mode === 'linear' && (col.by === 'height' || col.by === 'radial') ? el('p', { class: 'hint' }, `התנועה בפרק 5 ליניארית, אבל הצבעים נקבעים כרגע ${col.by === 'height' ? 'לפי הגובה (ובכיפה זה יוצא בטבעות)' : 'מהמרכז החוצה'}. כדי שהצבעים יעברו מצד לצד יחד עם התנועה, בחר "לפי תנועה".`) : null,
     col.by === 'random' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { col.seed = (col.seed || 1) + 1; commit(); schedule(); } }, 'ערבב מחדש')) : null,
+    ...(col.by !== 'random' && col.bands.length > 1 ? [
+      el('div', { class: 'field-label' }, 'פריסת הצבעים'),
+      el('div', { class: 'chips', role: 'group', 'aria-label': 'פריסת הצבעים' }, SPREAD.map(([text, e, n]) =>
+        el('button', { class: 'chip', 'aria-pressed': String((col.even || 0) === e && (col.ends || 0) === n), onclick: () => { col.even = e; col.ends = n; commit(); renderPanel(); schedule(); } }, text))),
+      slider('אחידות', '0 = לפי הערך עצמו, 1 = כל צבע מכסה בערך אותו מספר חלקים לאורך המעבר', 'color.even', 0, 1, 0.05, ''),
+      slider('קצוות או אמצע', 'חיובי = הצבע הראשון והאחרון גדולים יותר, שלילי = צבעי האמצע גדולים יותר', 'color.ends', -1, 1, 0.05, '')
+    ] : []),
     el('div', { class: 'field-label' }, 'רצועות, מהנמוך לגבוה'),
     el('div', { class: 'btn-row' }, bandBtns, el('button', { class: 'btn small', title: 'הפוך סדר', onclick: () => { col.bands.reverse(); selBand = col.bands.length - 1 - selBand; commit(); renderPanel(); schedule(); } }, '⇄')),
     swatchGrid(col.bands[selBand], c => { col.bands[selBand] = c; commit(); renderPanel(); schedule(); }),

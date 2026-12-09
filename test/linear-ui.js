@@ -46,6 +46,14 @@ let fail = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c
   await page.evaluate(() => __tavlit.nav.view('iso', true)).catch(() => {});
   await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + 'move-linear-3d.png' });
+  // section 7: colour spread chips
+  await page.locator('.sec-head', { hasText: 'צבעים' }).click();
+  await page.evaluate(() => { const s = __tavlit.state; s.move.points[0].fade = s.shape.w; });
+  await page.getByRole('button', { name: 'שווה', exact: true }).click();
+  await page.waitForTimeout(2500);
+  const k = await page.evaluate(() => { const n = __tavlit.state.color.bands.length, k = new Array(n).fill(0); __tavlit.model.pieces.forEach(c => k[c.band]++); return { k, even: __tavlit.state.color.even }; });
+  ok(k.even === 1 && Math.max(...k.k) - Math.min(...k.k) <= Math.ceil(k.k.reduce((a, b) => a + b) * 0.15), 'even spread from the chip: ' + k.k.join(','));
+  await page.screenshot({ path: OUT + 'spread-even.png' });
   ok(!errors.length, 'no page errors ' + errors.join(' | '));
   await browser.close();
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
