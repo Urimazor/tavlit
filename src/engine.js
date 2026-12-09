@@ -628,12 +628,22 @@
   }
 
   // ---------- movement field ----------
-  function fieldAt(points, x, y) {
+  // how strongly a point acts at (x, y), 0..1. mode 'radial' (default): by the distance from the point, full
+  // within radius, then fading out over fade. mode 'linear': side to side along the point's direction (p.angle,
+  // for a current also its flow): the point marks a start line across that direction; everything before the
+  // line and up to radius past it gets the full effect, which then fades out over fade further along.
+  function weightAt(p, x, y, mode) {
+    const R = p.radius, F = Math.max(1, p.fade);
+    let d;
+    if (mode === 'linear') { const a = (p.angle || 0) * Math.PI / 180; d = (x - p.x) * Math.cos(a) + (y - p.y) * Math.sin(a); }
+    else d = Math.hypot(x - p.x, y - p.y);
+    return d <= R ? 1 : d >= R + F ? 0 : 1 - smooth((d - R) / F);
+  }
+  function fieldAt(points, x, y, mode) {
     let vx = 0, vy = 0;
     for (const p of points) {
       const dx = x - p.x, dy = y - p.y, r = Math.hypot(dx, dy);
-      const R = p.radius, F = Math.max(1, p.fade);
-      let w = r <= R ? 1 : r >= R + F ? 0 : 1 - smooth((r - R) / F);
+      let w = weightAt(p, x, y, mode);
       if (w <= 0) continue;
       let ux = 0, uy = 0;
       const rx = r > 1e-6 ? dx / r : 0, ry = r > 1e-6 ? dy / r : 0;
@@ -656,12 +666,11 @@
     return [vx, vy];
   }
   // per-point additions to curvature and spiral, weighted like the field
-  function modsAt(points, x, y) {
+  function modsAt(points, x, y, mode) {
     let curve = 0, spiral = 0, cut = 0;
     for (const p of points) {
       if (!p.curve && !p.spiral && !p.cut) continue;
-      const r = Math.hypot(x - p.x, y - p.y), R = p.radius, F = Math.max(1, p.fade);
-      const w = r <= R ? 1 : r >= R + F ? 0 : 1 - smooth((r - R) / F);
+      const w = weightAt(p, x, y, mode);
       curve += (p.curve || 0) * w; spiral += (p.spiral || 0) * w; cut += (p.cut || 0) * w;
     }
     return { curve, spiral, cut };
@@ -1491,9 +1500,9 @@
     let fmax = 0;
     pieces.forEach(c => {
       c.s = surfaceAt(sf, st.shape, c.c[0], c.c[1]);
-      c.f = fieldAt(mv.points, c.c[0], c.c[1]);
+      c.f = fieldAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.fm = Math.hypot(c.f[0], c.f[1]); fmax = Math.max(fmax, c.fm);
-      const md = modsAt(mv.points, c.c[0], c.c[1]);
+      const md = modsAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.shape = { curve: Math.max(-0.6, Math.min(1.5, ps.curve + md.curve)), twist: ps.twist * Math.PI / 180, spiral: (ps.spiral + md.spiral) * Math.PI / 180, profile: ps.profile, layers: Math.max(2, Math.round(ps.layers)), smooth: ps.smooth, truncate: ps.truncate, dome: ps.dome, cutTilt: 0, cutDir: [1, 0] };
       c.cutAdd = md.cut;
     });

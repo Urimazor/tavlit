@@ -927,12 +927,22 @@ dialog.ask p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(-
   }
 
   // ---------- movement field ----------
-  function fieldAt(points, x, y) {
+  // how strongly a point acts at (x, y), 0..1. mode 'radial' (default): by the distance from the point, full
+  // within radius, then fading out over fade. mode 'linear': side to side along the point's direction (p.angle,
+  // for a current also its flow): the point marks a start line across that direction; everything before the
+  // line and up to radius past it gets the full effect, which then fades out over fade further along.
+  function weightAt(p, x, y, mode) {
+    const R = p.radius, F = Math.max(1, p.fade);
+    let d;
+    if (mode === 'linear') { const a = (p.angle || 0) * Math.PI / 180; d = (x - p.x) * Math.cos(a) + (y - p.y) * Math.sin(a); }
+    else d = Math.hypot(x - p.x, y - p.y);
+    return d <= R ? 1 : d >= R + F ? 0 : 1 - smooth((d - R) / F);
+  }
+  function fieldAt(points, x, y, mode) {
     let vx = 0, vy = 0;
     for (const p of points) {
       const dx = x - p.x, dy = y - p.y, r = Math.hypot(dx, dy);
-      const R = p.radius, F = Math.max(1, p.fade);
-      let w = r <= R ? 1 : r >= R + F ? 0 : 1 - smooth((r - R) / F);
+      let w = weightAt(p, x, y, mode);
       if (w <= 0) continue;
       let ux = 0, uy = 0;
       const rx = r > 1e-6 ? dx / r : 0, ry = r > 1e-6 ? dy / r : 0;
@@ -955,12 +965,11 @@ dialog.ask p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(-
     return [vx, vy];
   }
   // per-point additions to curvature and spiral, weighted like the field
-  function modsAt(points, x, y) {
+  function modsAt(points, x, y, mode) {
     let curve = 0, spiral = 0, cut = 0;
     for (const p of points) {
       if (!p.curve && !p.spiral && !p.cut) continue;
-      const r = Math.hypot(x - p.x, y - p.y), R = p.radius, F = Math.max(1, p.fade);
-      const w = r <= R ? 1 : r >= R + F ? 0 : 1 - smooth((r - R) / F);
+      const w = weightAt(p, x, y, mode);
       curve += (p.curve || 0) * w; spiral += (p.spiral || 0) * w; cut += (p.cut || 0) * w;
     }
     return { curve, spiral, cut };
@@ -1790,9 +1799,9 @@ dialog.ask p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(-
     let fmax = 0;
     pieces.forEach(c => {
       c.s = surfaceAt(sf, st.shape, c.c[0], c.c[1]);
-      c.f = fieldAt(mv.points, c.c[0], c.c[1]);
+      c.f = fieldAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.fm = Math.hypot(c.f[0], c.f[1]); fmax = Math.max(fmax, c.fm);
-      const md = modsAt(mv.points, c.c[0], c.c[1]);
+      const md = modsAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.shape = { curve: Math.max(-0.6, Math.min(1.5, ps.curve + md.curve)), twist: ps.twist * Math.PI / 180, spiral: (ps.spiral + md.spiral) * Math.PI / 180, profile: ps.profile, layers: Math.max(2, Math.round(ps.layers)), smooth: ps.smooth, truncate: ps.truncate, dome: ps.dome, cutTilt: 0, cutDir: [1, 0] };
       c.cutAdd = md.cut;
     });
@@ -3563,6 +3572,7 @@ function normalize(s) {
   const base = clone(PR.presets[1].state);
   for (const k of Object.keys(base)) if (typeof base[k] === 'object' && !Array.isArray(base[k])) s[k] = Object.assign({}, base[k], s[k] || {});
   s.move.points = (s.move.points || []).map(p => Object.assign({ type: 'vortex', x: 0, y: 0, strength: 1, radius: 80, fade: 120, opening: 0, angle: 0, curve: 0, spiral: 0 }, p));
+  if (s.move.mode !== 'linear') s.move.mode = 'radial';   // designs from before the linear mode stay radial
   s.piece = Object.assign({ curve: 0, twist: 0, spiral: 0, profile: 1, layers: 10, smooth: 0, truncate: 0, dome: 0, cutTilt: 0, cutBy: 'field', cutAngle: 0, cutVary: 0 }, s.piece || {});
   if (s.piece.cutOn === undefined) s.piece.cutOn = s.piece.cutTilt > 0;   // designs saved before the switch keep their look
   s.frame = Object.assign({ jointClr: 0.2, clampEvery: 40, clampLen: 6, clampClr: 0.1, seamMul: 2 }, s.frame);   // seamMul: Uri's prints (2026-11-08), seam ribs too thin
@@ -3723,6 +3733,7 @@ function savePatternRow() {
   return el('div', { class: 'btn-row' }, inp, el('button', { class: 'btn small', onclick: save }, 'שמור כתבנית'));
 }
 const SURF = [['flat', 'שטוח'], ['dome', 'כיפה'], ['bowl', 'קערה'], ['cone', 'חרוט'], ['ring', 'טבעת'], ['wave', 'גל'], ['ripple', 'אדוות'], ['tilt', 'שיפוע'], ['noise', 'אורגני']];
+const MOVEMODE = [['radial', 'מעגלי (רדיאלי)'], ['linear', 'ליניארי, מצד לצד']];
 const CUTBY = [['field', 'לפי התנועה'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
 const COLBY = [['height', 'לפי גובה'], ['gradient', 'מעבר'], ['radial', 'מהמרכז'], ['field', 'לפי תנועה'], ['random', 'אקראי']];
 const name = (list, v) => (list.find(x => x[0] === v) || [, v])[1];
@@ -3849,24 +3860,30 @@ function renderPanel() {
   }));
   const plist = el('div', { class: 'pointlist' }, m.points.map((p, i) => el('button', { class: 'chip', 'aria-pressed': String(i === selPoint), onclick: () => { selPoint = i; renderPanel(); } }, `${i + 1}. ${PT[p.type].label}`)));
   const p = m.points[selPoint];
-  const R = Math.max(s.shape.w, s.shape.h);
+  const R = Math.max(s.shape.w, s.shape.h), lin = m.mode === 'linear';
   const editor = p ? el('div', { class: 'pt-editor' },
     el('div', { class: 'btn-row' },
       el('button', { class: 'btn small', onclick: () => { const c = clone(p); c.x += 20; c.y -= 20; m.points.push(c); selPoint = m.points.length - 1; commit(); renderPanel(); schedule(); } }, 'שכפל'),
       el('button', { class: 'btn small', onclick: () => { m.points.splice(selPoint, 1); selPoint = Math.max(0, selPoint - 1); commit(); renderPanel(); schedule(); } }, 'מחק')),
     slider(p.type === 'magnet' ? 'עוצמה' : 'עוצמה', p.type === 'magnet' ? 'שלילי = דוחה' : (p.type === 'vortex' ? 'שלילי = נגד כיוון השעון' : ''), `move.points.${selPoint}.strength`, -2, 2, 0.05, ''),
     p.type === 'vortex' ? slider('פתיחה', 'פנימה או החוצה', `move.points.${selPoint}.opening`, -1, 1, 0.05, '') : null,
-    p.type === 'current' ? slider('כיוון', '', `move.points.${selPoint}.angle`, -180, 180, 1, '°') : null,
+    p.type === 'current' ? slider('כיוון', lin ? 'כיוון הזרם, וגם כיוון המעבר' : '', `move.points.${selPoint}.angle`, -180, 180, 1, '°')
+      : lin ? slider('כיוון המעבר', 'לאן ההשפעה דועכת', `move.points.${selPoint}.angle`, -180, 180, 1, '°') : null,
     slider('קימור נוסף', 'לחלקים באזור הנקודה', `move.points.${selPoint}.curve`, -1, 1.5, 0.05, ''),
     slider('סחרור נוסף', 'לחלקים באזור הנקודה', `move.points.${selPoint}.spiral`, -180, 180, 1, '°'),
     s.piece.truncate > 0 && s.piece.cutOn ? slider('זווית קיטום נוספת', 'לחלקים קטומים באזור הנקודה', `move.points.${selPoint}.cut`, -60, 60, 1, '°') : null,
-    slider('רדיוס', 'השפעה מלאה', `move.points.${selPoint}.radius`, 0, R, 1, 'מ"מ'),
-    slider('דעיכה', 'עד שההשפעה נעלמת', `move.points.${selPoint}.fade`, 1, R * 1.5, 1, 'מ"מ'),
+    slider(lin ? 'רוחב השפעה מלאה' : 'רדיוס', lin ? 'מהנקודה והלאה לאורך הכיוון' : 'השפעה מלאה', `move.points.${selPoint}.radius`, 0, R, 1, 'מ"מ'),
+    slider('דעיכה', lin ? 'המרחק שבו ההשפעה נחלשת עד שנעלמת' : 'עד שההשפעה נעלמת', `move.points.${selPoint}.fade`, 1, R * 1.5, 1, 'מ"מ'),
     slider('מיקום אופקי', '', `move.points.${selPoint}.x`, -s.shape.w / 2, s.shape.w / 2, 1, 'מ"מ'),
     slider('מיקום אנכי', '', `move.points.${selPoint}.y`, -s.shape.h / 2, s.shape.h / 2, 1, 'מ"מ')
   ) : el('p', { class: 'hint' }, 'אין נקודות תנועה. בחר סוג נקודה ולחץ על הפאנל.');
-  panel.append(section('move', 5, 'תנועה', `${m.points.length} נקודות · הטיה ${m.lean}`, [
+  panel.append(section('move', 5, 'תנועה', `${lin ? 'ליניארי' : 'מעגלי'} · ${m.points.length} נקודות · הטיה ${m.lean}`, [
     el('p', { class: 'hint' }, 'נקודות על הפאנל מכוונות את קודקודי החלקים. הקווים בתוכנית מראים לאן כל קודקוד נוטה.'),
+    chips('צורת ההשפעה', 'move.mode', MOVEMODE),
+    el('p', { class: 'hint' }, lin
+      ? 'ליניארי: ההשפעה של כל נקודה עוברת מצד לצד ולא במעגל. הנקודה מסמנת קו התחלה שניצב לכיוון שלה: לפניו ועד "רוחב השפעה מלאה" אחריו ההשפעה מלאה, ואז היא דועכת לאורך הכיוון. בזרם, הכיוון הוא גם כיוון הזרימה. ההטיה, הקימור, הסחרור, זווית הקיטום והצבע "לפי תנועה" עוקבים אחרי המעבר. כדי למתוח מעבר על כל הפאנל, שים את הנקודה בקצה אחד וקבע דעיכה כרוחב הפאנל.'
+      : 'מעגלי: ההשפעה של כל נקודה מלאה בתוך הרדיוס ודועכת ככל שמתרחקים ממנה לכל הכיוונים.'),
+    s.color.by !== 'field' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { s.color.by = 'field'; commit(); renderPanel(); schedule(); } }, 'צבעים לפי התנועה')) : el('p', { class: 'hint' }, 'הצבעים עוקבים אחרי התנועה (פרק 7, "לפי תנועה").'),
     planWrap, tools, plist, editor,
     slider('הטיה כללית', 'כמה הקודקודים נוטים', 'move.lean', 0, 2, 0.05, ''),
     slider('הגבהה לפי תנועה', 'חדים יותר איפה שהמשיכה חזקה', 'move.pull', 0, 1, 0.05, '')
@@ -4063,7 +4080,21 @@ function drawPlan() {
   }
   state.move.points.forEach((p, i) => {
     const [x, y] = X.toPx(p.x, p.y);
-    ctx.beginPath(); ctx.arc(x, y, p.radius * X.k, 0, Math.PI * 2); ctx.setLineDash([6, 5]); ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
+    if (state.move.mode === 'linear') {
+      // start of the fade and its end: lines across the point's direction, and an arrow along it
+      const a = (p.angle || 0) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), L = 4 * Math.max(state.shape.w, state.shape.h);
+      const across = (off, dash) => {
+        const cx = p.x + dx * off, cy = p.y + dy * off, [ax, ay] = X.toPx(cx - dy * L, cy + dx * L), [bx, by] = X.toPx(cx + dy * L, cy - dx * L);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.setLineDash(dash); ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
+      };
+      across(p.radius, [6, 5]); across(p.radius + Math.max(1, p.fade), [2, 5]);
+      const [tx, ty] = X.toPx(p.x + dx * (p.radius + Math.max(1, p.fade)), p.y + dy * (p.radius + Math.max(1, p.fade)));
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.strokeStyle = i === selPoint ? acc : muted; ctx.lineWidth = 2; ctx.stroke();
+      const h = Math.atan2(ty - y, tx - x);
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - 11 * Math.cos(h - 0.45), ty - 11 * Math.sin(h - 0.45)); ctx.lineTo(tx - 11 * Math.cos(h + 0.45), ty - 11 * Math.sin(h + 0.45)); ctx.closePath(); ctx.fillStyle = i === selPoint ? acc : muted; ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(x, y, p.radius * X.k, 0, Math.PI * 2); ctx.setLineDash([6, 5]); ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.beginPath(); ctx.arc(x, y, i === selPoint ? 13 : 10, 0, Math.PI * 2); ctx.fillStyle = i === selPoint ? acc : inkc; ctx.fill();
     ctx.fillStyle = i === selPoint ? '#1b211e' : cssVar('--panel'); ctx.font = '600 13px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1);
   });
