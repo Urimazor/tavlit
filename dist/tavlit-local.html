@@ -3880,7 +3880,10 @@ function renderPanel() {
   ) : el('p', { class: 'hint' }, 'אין נקודות תנועה. בחר סוג נקודה ולחץ על הפאנל.');
   panel.append(section('move', 5, 'תנועה', `${lin ? 'ליניארי' : 'מעגלי'} · ${m.points.length} נקודות · הטיה ${m.lean}`, [
     el('p', { class: 'hint' }, 'נקודות על הפאנל מכוונות את קודקודי החלקים. הקווים בתוכנית מראים לאן כל קודקוד נוטה.'),
-    chips('צורת ההשפעה', 'move.mode', MOVEMODE),
+    chips('צורת ההשפעה', 'move.mode', MOVEMODE, v => {
+      // colours by height (a dome) or from the centre come out as rings; in linear mode they follow the motion
+      if (v === 'linear' && (s.color.by === 'height' || s.color.by === 'radial')) s.color.by = 'field';
+    }),
     el('p', { class: 'hint' }, lin
       ? 'ליניארי: ההשפעה של כל נקודה עוברת מצד לצד ולא במעגל. הנקודה מסמנת קו התחלה שניצב לכיוון שלה: לפניו ועד "רוחב השפעה מלאה" אחריו ההשפעה מלאה, ואז היא דועכת לאורך הכיוון. בזרם, הכיוון הוא גם כיוון הזרימה. ההטיה, הקימור, הסחרור, זווית הקיטום והצבע "לפי תנועה" עוקבים אחרי המעבר. כדי למתוח מעבר על כל הפאנל, שים את הנקודה בקצה אחד וקבע דעיכה כרוחב הפאנל.'
       : 'מעגלי: ההשפעה של כל נקודה מלאה בתוך הרדיוס ודועכת ככל שמתרחקים ממנה לכל הכיוונים.'),
@@ -3927,6 +3930,7 @@ function renderPanel() {
     slider('מספר צבעים', 'גליל אחד לכל צבע', '__bands', 1, 6, 1, '', { virtual: true }),
     chips('צביעה', 'color.by', COLBY),
     col.by === 'gradient' ? slider('כיוון המעבר', '', 'color.angle', -180, 180, 1, '°') : null,
+    s.move.mode === 'linear' && (col.by === 'height' || col.by === 'radial') ? el('p', { class: 'hint' }, `התנועה בפרק 5 ליניארית, אבל הצבעים נקבעים כרגע ${col.by === 'height' ? 'לפי הגובה (ובכיפה זה יוצא בטבעות)' : 'מהמרכז החוצה'}. כדי שהצבעים יעברו מצד לצד יחד עם התנועה, בחר "לפי תנועה".`) : null,
     col.by === 'random' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { col.seed = (col.seed || 1) + 1; commit(); schedule(); } }, 'ערבב מחדש')) : null,
     el('div', { class: 'field-label' }, 'רצועות, מהנמוך לגבוה'),
     el('div', { class: 'btn-row' }, bandBtns, el('button', { class: 'btn small', title: 'הפוך סדר', onclick: () => { col.bands.reverse(); selBand = col.bands.length - 1 - selBand; commit(); renderPanel(); schedule(); } }, '⇄')),

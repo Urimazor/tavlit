@@ -34,9 +34,11 @@ let fail = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c
   await page.getByRole('button', { name: 'ליניארי, מצד לצד' }).click();
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => __tavlit.state.move.mode === 'linear'), 'mode switched to linear');
+  ok(await page.evaluate(() => __tavlit.state.color.by === 'field'), 'switching to linear makes colours follow the motion');
   ok(await page.getByText('כיוון המעבר').count() > 0 || await page.evaluate(() => __tavlit.state.move.points.length === 0 || __tavlit.state.move.points[0].type === 'current'), 'direction slider shown');
   await page.evaluate(() => { const s = __tavlit.state, W = s.shape.w; s.move.points = [{ type: 'current', x: -W / 2, y: 0, strength: 1, radius: 0, fade: W, opening: 0, angle: 0, curve: 0.6, spiral: 60 }]; });
-  await page.getByRole('button', { name: 'צבעים לפי התנועה' }).click();
+  await page.evaluate(() => { __tavlit.state.color.by = 'field'; });
+  await page.getByRole('button', { name: 'ליניארי, מצד לצד' }).click();
   await page.waitForTimeout(2500);
   const r = await page.evaluate(() => { const ps = __tavlit.model.pieces; const L = ps.filter(c => c.c[0] < -__tavlit.state.shape.w / 4), R = ps.filter(c => c.c[0] > __tavlit.state.shape.w / 4); const avg = a => a.reduce((t, c) => t + c.band, 0) / a.length; return { by: __tavlit.state.color.by, l: avg(L), r: avg(R) }; });
   ok(r.by === 'field' && r.l > r.r, 'colours run side to side: left ' + r.l.toFixed(2) + ' right ' + r.r.toFixed(2));
