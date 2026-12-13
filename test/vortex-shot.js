@@ -24,20 +24,20 @@ const map = [
   await page.goto('file://' + path.join(__dirname, '..', 'dist', 'tavlit-local.html'));
   await page.waitForFunction(() => window.__tavlit && window.__tavlit.model, null, { timeout: 20000 });
   for (const blend of (process.env.BLEND || 'sum,clean').split(',')) {
-    await page.evaluate(([blend, mv]) => {
-      const s = JSON.parse(JSON.stringify(WallPresets.presets.find(p => p.key === 'vortices').state));
+    await page.evaluate(([blend, mv, key]) => {
+      const s = JSON.parse(JSON.stringify(WallPresets.presets.find(p => p.key === key).state));
       Object.assign(s.move, mv, { blend });
       __tavlit.setState(s);
-    }, [blend, JSON.parse(process.env.MOVE || '{}')]);
+    }, [blend, JSON.parse(process.env.MOVE || '{}'), process.env.KEY || 'vortices']);
     await page.waitForFunction(() => window.__tavlit.model && !document.querySelector('.busy:not([hidden])'), null, { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(4000);
     await page.evaluate(v => __tavlit.nav.view(v, true), process.env.VIEW || 'front');
     await page.waitForTimeout(1200);
     await page.screenshot({ path: OUT + 'vortex-' + blend + '.png' });
-    await page.locator('.sec-head', { hasText: 'תנועה' }).click();
+    await page.locator('.sec-head').nth(4).click();
     await page.waitForTimeout(500);
     await page.locator('#plan').screenshot({ path: OUT + 'plan-' + blend + '.png' });
-    await page.locator('.sec-head', { hasText: 'תנועה' }).click();
+    await page.locator('.sec-head').nth(4).click();
   }
   await browser.close();
 })();

@@ -20,6 +20,7 @@ function normalize(s) {
   const base = clone(PR.presets[1].state);
   for (const k of Object.keys(base)) if (typeof base[k] === 'object' && !Array.isArray(base[k])) s[k] = Object.assign({}, base[k], s[k] || {});
   s.move.points = (s.move.points || []).map(p => Object.assign({ type: 'vortex', x: 0, y: 0, strength: 1, radius: 80, fade: 120, opening: 0, angle: 0, curve: 0, spiral: 0 }, p));
+  s.move.points.forEach(p => { if (!(typeof p.openOut === 'number')) p.openOut = p.opening; });   // same opening all the way out: as before
   if (s.move.mode !== 'linear') s.move.mode = 'radial';   // designs from before the linear mode stay radial
   // how the points combine: 'sum' (as before, older designs build the same) or 'clean' flow (see fieldClean)
   if (s.move.blend !== 'clean') s.move.blend = 'sum';
@@ -321,7 +322,8 @@ function renderPanel() {
       el('button', { class: 'btn small', onclick: () => { m.points.splice(selPoint, 1); selPoint = Math.max(0, selPoint - 1); commit(); renderPanel(); schedule(); } }, 'מחק')),
     slider(p.type === 'magnet' ? 'עוצמה' : 'עוצמה', p.type === 'magnet' ? 'שלילי = דוחה' : (p.type === 'vortex' ? 'שלילי = נגד כיוון השעון' : ''), `move.points.${selPoint}.strength`, -2, 2, 0.05, ''),
     p.type === 'vortex' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { p.strength = -p.strength; commit(); renderPanel(); schedule(); } }, p.strength < 0 ? 'סיבוב: נגד כיוון השעון (הפוך)' : 'סיבוב: עם כיוון השעון (הפוך)')) : null,
-    p.type === 'vortex' ? slider('פתיחה', 'פנימה או החוצה', `move.points.${selPoint}.opening`, -1, 1, 0.05, '') : null,
+    p.type === 'vortex' ? slider(p.openOut !== p.opening ? 'פתיחה במרכז' : 'פתיחה', 'פנימה או החוצה, ליד מרכז המערבולת', `move.points.${selPoint}.opening`, -1, 1, 0.05, '') : null,
+    p.type === 'vortex' ? slider('פתיחה בשוליים', 'בקצה ההשפעה: גבוה יותר = החלקים פונים החוצה. כמו במרכז = אותה פתיחה בכל מקום', `move.points.${selPoint}.openOut`, -1, 1, 0.05, '') : null,
     p.type === 'current' ? slider('כיוון', lin ? 'כיוון הזרם, וגם כיוון המעבר' : '', `move.points.${selPoint}.angle`, -180, 180, 1, '°')
       : lin ? slider('כיוון המעבר', 'לאן ההשפעה דועכת', `move.points.${selPoint}.angle`, -180, 180, 1, '°') : null,
     slider('קימור נוסף', 'לחלקים באזור הנקודה', `move.points.${selPoint}.curve`, -1, 1.5, 0.05, ''),
@@ -516,7 +518,7 @@ function bindPlan(cv) {
     if (addMode) {
       const [x, y] = X.toMm(px, py);
       const R = Math.max(state.shape.w, state.shape.h);
-      state.move.points.push({ type: addMode, x: Math.round(x), y: Math.round(y), strength: 1, radius: Math.round(R * 0.25), fade: Math.round(R * 0.4), opening: 0, angle: 0, curve: 0, spiral: 0 });
+      state.move.points.push({ type: addMode, x: Math.round(x), y: Math.round(y), strength: 1, radius: Math.round(R * 0.25), fade: Math.round(R * 0.4), opening: 0, openOut: 0, angle: 0, curve: 0, spiral: 0 });
       selPoint = state.move.points.length - 1; addMode = null; commit(); renderPanel(); schedule(); return;
     }
     let best = -1, bd = 30;

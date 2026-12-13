@@ -39,4 +39,18 @@ const cf = J(cl); cf.color.by = 'field'; const mcf = E.build(cf, true); ok(new S
 // 6. the preset builds without errors
 const pm = E.build(J(PR.presets.find(p => p.key === 'vortices').state), true);
 ok(pm.pieces.length > 300 && !pm.warnings.some(w => w.kind === 'error'), 'vortices preset builds: ' + pm.pieces.length + ' pieces');
+// 7. opening toward the edges: openOut equal to opening (or unset) changes nothing; set apart, far pieces point outward
+const o1 = J(cl); o1.move.points.forEach(p => p.openOut = p.opening);
+ok(JSON.stringify(E.build(o1, true).pieces.map(c => c.lean)) === JSON.stringify(mc.pieces.map(c => c.lean)), 'openOut = opening: identical');
+const s1 = J(st); s1.move.blend = 'sum'; s1.move.points.forEach(p => p.openOut = p.opening); ok(JSON.stringify(E.build(s1, true).pieces.map(c => c.lean)) === JSON.stringify(mb.pieces.map(c => c.lean)), 'sum: openOut = opening identical');
+const o2 = J(cl); o2.move.points.forEach(p => p.openOut = 0.8); const mo2 = E.build(o2, true);
+const outward = m => { let s = 0, n = 0; for (const c of m.pieces) { const r = Math.hypot(c.c[0], c.c[1]); if (r > 120 && c.fm > 1e-6) { s += (c.c[0] * c.f[0] + c.c[1] * c.f[1]) / (r * c.fm); n++; } } return s / n; };
+ok(outward(mo2) > outward(mc) + 0.3, 'openOut 0.8: far pieces point outward ' + outward(mc).toFixed(2) + ' -> ' + outward(mo2).toFixed(2));
+// 8. "2 מערבולות" (Uri's photo): two upright centre pieces, all others lean
+const tv = E.build(J(PR.presets.find(p => p.key === 'twovortex').state), true);
+const tvs = J(PR.presets.find(p => p.key === 'twovortex').state);
+const ups = tvs.move.points.map(p => tv.pieces.reduce((a, b) => Math.hypot(b.c[0] - p.x, b.c[1] - p.y) < Math.hypot(a.c[0] - p.x, a.c[1] - p.y) ? b : a));
+ok(ups.every(c => c.fm < 0.05), '2 vortices: centre pieces stand upright ' + ups.map(c => c.fm.toFixed(3)).join(','));
+ok(tv.pieces.filter(c => c.fm < 0.3).length <= 6, '2 vortices: almost every other piece leans (' + tv.pieces.filter(c => c.fm < 0.3).length + ' low)');
+ok(tv.pieces.length > 300 && tv.pieces.length < 380 && tv.pieces.every(c => c.zApex < 220), '2 vortices: ' + tv.pieces.length + ' pieces, all fit the printer height');
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
