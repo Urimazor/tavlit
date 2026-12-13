@@ -665,6 +665,38 @@
     if (m > 1.5) { vx *= 1.5 / m; vy *= 1.5 / m; }
     return [vx, vy];
   }
+  // clean flow (move.blend 'clean'): the points do not just add up. Each vortex or magnet turns the pieces round
+  // it with a weight that falls off with distance (sharp: how quickly, so how crisp the border between two vortices
+  // is), and only the direction of the blend is kept. The lean is then the same everywhere (even = 1) except in each
+  // vortex's calm core (core, mm), where the pieces stand up, and at the still point between two vortices.
+  // Returns [vx, vy, value]: value (0..1, how close to the points' full effect) drives colour by motion.
+  function fieldClean(mv, x, y) {
+    const sharp = Math.max(0, Math.min(1, mv.sharp ?? 0.3)), even = Math.max(0, Math.min(1, mv.even ?? 1)), pw = 1 + 3 * sharp;
+    let vx = 0, vy = 0, wsum = 0, ssum = 0, env = 0, calm = 1;
+    for (const p of mv.points) {
+      const w = weightAt(p, x, y, mv.mode);
+      env = Math.max(env, w);
+      if (w <= 0 || !p.strength) continue;
+      const dx = x - p.x, dy = y - p.y, r = Math.hypot(dx, dy);
+      const rx = r > 1e-6 ? dx / r : 0, ry = r > 1e-6 ? dy / r : 0, sg = Math.sign(p.strength), reach = Math.max(1, p.radius + p.fade);
+      let ux = 0, uy = 0, k = w;
+      if (p.type === 'vortex' || p.type === 'magnet') {
+        if (p.type === 'vortex') { const phi = (p.opening || 0) * Math.PI / 2; ux = -ry * Math.cos(phi) + rx * Math.sin(phi); uy = rx * Math.cos(phi) + ry * Math.sin(phi); }
+        else { ux = -rx; uy = -ry; }
+        k *= Math.pow(reach / (r + reach * 0.04), pw);
+        const core = Math.max(1, p.core ?? mv.core ?? 12);
+        calm = Math.min(calm, smooth(r / core));
+      } else { const a = (p.angle || 0) * Math.PI / 180; ux = Math.cos(a); uy = Math.sin(a); }
+      k *= Math.abs(p.strength);
+      vx += ux * sg * k; vy += uy * sg * k; wsum += k; ssum += k * Math.abs(p.strength);
+    }
+    const m = Math.hypot(vx, vy);
+    if (m < 1e-9 || wsum < 1e-12) return [0, 0, env];
+    // how well the points agree here: near 0 only at a still point between two of them; the pieces stand up there
+    const agree = smooth((m / wsum) / 0.3);
+    const mag = Math.min(2, ssum / wsum) * calm * agree * (even + (1 - even) * env);
+    return [vx / m * mag, vy / m * mag, env];
+  }
   // per-point additions to curvature and spiral, weighted like the field
   function modsAt(points, x, y, mode) {
     let curve = 0, spiral = 0, cut = 0;
@@ -1500,7 +1532,8 @@
     let fmax = 0;
     pieces.forEach(c => {
       c.s = surfaceAt(sf, st.shape, c.c[0], c.c[1]);
-      c.f = fieldAt(mv.points, c.c[0], c.c[1], mv.mode);
+      if (mv.blend === 'clean') { const fc = fieldClean(mv, c.c[0], c.c[1]); c.f = [fc[0], fc[1]]; c.fv = fc[2]; }
+      else c.f = fieldAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.fm = Math.hypot(c.f[0], c.f[1]); fmax = Math.max(fmax, c.fm);
       const md = modsAt(mv.points, c.c[0], c.c[1], mv.mode);
       c.shape = { curve: Math.max(-0.6, Math.min(1.5, ps.curve + md.curve)), twist: ps.twist * Math.PI / 180, spiral: (ps.spiral + md.spiral) * Math.PI / 180, profile: ps.profile, layers: Math.max(2, Math.round(ps.layers)), smooth: ps.smooth, truncate: ps.truncate, dome: ps.dome, cutTilt: 0, cutDir: [1, 0] };
@@ -1690,7 +1723,7 @@
         case 'height': return c.zApex;
         case 'gradient': { const a = (col.angle || 0) * Math.PI / 180; return c.c[0] * Math.cos(a) + c.c[1] * Math.sin(a); }
         case 'radial': return Math.hypot(c.c[0] / st.shape.w, c.c[1] / st.shape.h);
-        case 'field': return c.fm;
+        case 'field': return c.fv ?? c.fm;   // clean flow: by closeness to the points (lean is even there)
         case 'random': return R();
       }
       return 0;

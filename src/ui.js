@@ -21,6 +21,9 @@ function normalize(s) {
   for (const k of Object.keys(base)) if (typeof base[k] === 'object' && !Array.isArray(base[k])) s[k] = Object.assign({}, base[k], s[k] || {});
   s.move.points = (s.move.points || []).map(p => Object.assign({ type: 'vortex', x: 0, y: 0, strength: 1, radius: 80, fade: 120, opening: 0, angle: 0, curve: 0, spiral: 0 }, p));
   if (s.move.mode !== 'linear') s.move.mode = 'radial';   // designs from before the linear mode stay radial
+  // how the points combine: 'sum' (as before, older designs build the same) or 'clean' flow (see fieldClean)
+  if (s.move.blend !== 'clean') s.move.blend = 'sum';
+  s.move = Object.assign({ even: 1, sharp: 0.3, core: 12 }, s.move);
   s.piece = Object.assign({ curve: 0, twist: 0, spiral: 0, profile: 1, layers: 10, smooth: 0, truncate: 0, dome: 0, cutTilt: 0, cutBy: 'field', cutAngle: 0, cutVary: 0 }, s.piece || {});
   if (s.piece.cutOn === undefined) s.piece.cutOn = s.piece.cutTilt > 0;   // designs saved before the switch keep their look
   s.frame = Object.assign({ jointClr: 0.2, clampEvery: 40, clampLen: 6, clampClr: 0.1, seamMul: 2 }, s.frame);   // seamMul: Uri's prints (2026-11-08), seam ribs too thin
@@ -183,6 +186,7 @@ function savePatternRow() {
 }
 const SURF = [['flat', 'שטוח'], ['dome', 'כיפה'], ['bowl', 'קערה'], ['cone', 'חרוט'], ['ring', 'טבעת'], ['wave', 'גל'], ['ripple', 'אדוות'], ['tilt', 'שיפוע'], ['noise', 'אורגני']];
 const SPREAD = [['לפי הערך', 0, 0], ['שווה', 1, 0], ['קצוות גדולים', 1, 0.6], ['אמצע גדול', 1, -0.6]];   // [label, color.even, color.ends]
+const MOVEBLEND = [['sum', 'חיבור פשוט'], ['clean', 'זרימה נקייה']];
 const MOVEMODE = [['radial', 'מעגלי (רדיאלי)'], ['linear', 'ליניארי, מצד לצד']];
 const CUTBY = [['field', 'לפי התנועה'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
 const COLBY = [['height', 'לפי גובה'], ['gradient', 'מעבר'], ['radial', 'מהמרכז'], ['field', 'לפי תנועה'], ['random', 'אקראי']];
@@ -316,6 +320,7 @@ function renderPanel() {
       el('button', { class: 'btn small', onclick: () => { const c = clone(p); c.x += 20; c.y -= 20; m.points.push(c); selPoint = m.points.length - 1; commit(); renderPanel(); schedule(); } }, 'שכפל'),
       el('button', { class: 'btn small', onclick: () => { m.points.splice(selPoint, 1); selPoint = Math.max(0, selPoint - 1); commit(); renderPanel(); schedule(); } }, 'מחק')),
     slider(p.type === 'magnet' ? 'עוצמה' : 'עוצמה', p.type === 'magnet' ? 'שלילי = דוחה' : (p.type === 'vortex' ? 'שלילי = נגד כיוון השעון' : ''), `move.points.${selPoint}.strength`, -2, 2, 0.05, ''),
+    p.type === 'vortex' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { p.strength = -p.strength; commit(); renderPanel(); schedule(); } }, p.strength < 0 ? 'סיבוב: נגד כיוון השעון (הפוך)' : 'סיבוב: עם כיוון השעון (הפוך)')) : null,
     p.type === 'vortex' ? slider('פתיחה', 'פנימה או החוצה', `move.points.${selPoint}.opening`, -1, 1, 0.05, '') : null,
     p.type === 'current' ? slider('כיוון', lin ? 'כיוון הזרם, וגם כיוון המעבר' : '', `move.points.${selPoint}.angle`, -180, 180, 1, '°')
       : lin ? slider('כיוון המעבר', 'לאן ההשפעה דועכת', `move.points.${selPoint}.angle`, -180, 180, 1, '°') : null,
@@ -327,7 +332,7 @@ function renderPanel() {
     slider('מיקום אופקי', '', `move.points.${selPoint}.x`, -s.shape.w / 2, s.shape.w / 2, 1, 'מ"מ'),
     slider('מיקום אנכי', '', `move.points.${selPoint}.y`, -s.shape.h / 2, s.shape.h / 2, 1, 'מ"מ')
   ) : el('p', { class: 'hint' }, 'אין נקודות תנועה. בחר סוג נקודה ולחץ על הפאנל.');
-  panel.append(section('move', 5, 'תנועה', `${lin ? 'ליניארי' : 'מעגלי'} · ${m.points.length} נקודות · הטיה ${m.lean}`, [
+  panel.append(section('move', 5, 'תנועה', `${lin ? 'ליניארי' : 'מעגלי'}${m.blend === 'clean' ? ' · זרימה נקייה' : ''} · ${m.points.length} נקודות · הטיה ${m.lean}`, [
     el('p', { class: 'hint' }, 'נקודות על הפאנל מכוונות את קודקודי החלקים. הקווים בתוכנית מראים לאן כל קודקוד נוטה.'),
     chips('צורת ההשפעה', 'move.mode', MOVEMODE, v => {
       // colours by height (a dome) or from the centre come out as rings; in linear mode they follow the motion
@@ -337,6 +342,13 @@ function renderPanel() {
       ? 'ליניארי: ההשפעה של כל נקודה עוברת מצד לצד ולא במעגל. הנקודה מסמנת קו התחלה שניצב לכיוון שלה: לפניו ועד "רוחב השפעה מלאה" אחריו ההשפעה מלאה, ואז היא דועכת לאורך הכיוון. בזרם, הכיוון הוא גם כיוון הזרימה. ההטיה, הקימור, הסחרור, זווית הקיטום והצבע "לפי תנועה" עוקבים אחרי המעבר. כדי למתוח מעבר על כל הפאנל, שים את הנקודה בקצה אחד וקבע דעיכה כרוחב הפאנל.'
       : 'מעגלי: ההשפעה של כל נקודה מלאה בתוך הרדיוס ודועכת ככל שמתרחקים ממנה לכל הכיוונים.'),
     s.color.by !== 'field' ? el('div', { class: 'btn-row' }, el('button', { class: 'btn small', onclick: () => { s.color.by = 'field'; commit(); renderPanel(); schedule(); } }, 'צבעים לפי התנועה')) : el('p', { class: 'hint' }, 'הצבעים עוקבים אחרי התנועה (פרק 7, "לפי תנועה").'),
+    chips('חיבור בין הנקודות', 'move.blend', MOVEBLEND),
+    el('p', { class: 'hint' }, m.blend === 'clean'
+      ? 'זרימה נקייה: כל מערבולת שולטת באזור שלה, והמעבר בין מערבולות נעשה בזרימה רציפה אחת במקום שההשפעות יבטלו זו את זו. כל החלקים נוטים באותה מידה, חוץ ממרכז שקט בכל מערבולת שבו הם עומדים ישר. "עוצמה" קובעת כמה המערבולת דוחקת את שכנותיה, והרדיוס והדעיכה קובעים עד לאן היא מגיעה.'
+      : 'חיבור פשוט: ההשפעות של כל הנקודות מתחברות. במקום ששתי מערבולות נפגשות הן יכולות לבטל זו את זו, וההטיה משתנה מחלק לחלק.'),
+    m.blend === 'clean' ? slider('אחידות ההטיה', '1 = כל החלקים נוטים באותה מידה, 0 = נחלשת עם הדעיכה', 'move.even', 0, 1, 0.05, '') : null,
+    m.blend === 'clean' ? slider('חדות הגבול בין מערבולות', '0 = מעבר רך ורחב, 1 = כל מערבולת שולטת עד קרוב לשכנה', 'move.sharp', 0, 1, 0.05, '') : null,
+    m.blend === 'clean' ? slider('מרכז שקט', 'רדיוס סביב כל מערבולת ומגנט שבו החלקים עומדים ישר', 'move.core', 1, Math.max(40, R / 6), 1, 'מ"מ') : null,
     planWrap, tools, plist, editor,
     slider('הטיה כללית', 'כמה הקודקודים נוטים', 'move.lean', 0, 2, 0.05, ''),
     slider('הגבהה לפי תנועה', 'חדים יותר איפה שהמשיכה חזקה', 'move.pull', 0, 1, 0.05, '')
