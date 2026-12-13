@@ -78,6 +78,25 @@
       })
     },
     {
+      // after Uri's reference photo (2026-12-13): hex cells, curved spikes that swirl round a few clear vortex
+      // centres, one coherent flow between them, light in the middle to red at the edge
+      key: 'vortices', label: 'מערבולות (זרימה נקייה)',
+      state: P({
+        name: 'מערבולות',
+        piece: { curve: 0.7, twist: 0, spiral: 0, profile: 1.15, layers: 14, smooth: 0.5 },
+        shape: { type: 'rect', w: 560, h: 430, rim: 6 },
+        tess: { type: 'hex', size: 24, relax: 0, seed: 1, twist: 0, center: 8, minFrac: 0.35, rot: 90 },
+        surface: { type: 'dome', minH: 12, depth: 10, freq: 2, angle: 0, seed: 1, ring: 0.6 },
+        move: { mode: 'radial', blend: 'clean', even: 1, sharp: 0.35, core: 14, lean: 1.1, pull: 0.25, points: [
+          { type: 'vortex', x: -110, y: -20, strength: 1, radius: 40, fade: 200, opening: -0.15, angle: 0 },
+          { type: 'vortex', x: 0, y: 10, strength: 1, radius: 40, fade: 200, opening: -0.15, angle: 0 },
+          { type: 'vortex', x: 95, y: 70, strength: -0.8, radius: 30, fade: 160, opening: -0.1, angle: 0 },
+          { type: 'vortex', x: -10, y: 0, strength: 0.45, radius: 250, fade: 200, opening: 0.4, angle: 0 }
+        ] },
+        color: { by: 'radial', bands: ['#f6c81b', '#f4a383', '#f2711c', '#cc1f2f'], angle: 0, seed: 1, reverse: false, even: 1 }
+      })
+    },
+    {
       key: 'radial', label: 'פרח רדיאלי',
       state: P({
         name: 'פרח רדיאלי',
