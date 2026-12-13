@@ -53,4 +53,11 @@ const ups = tvs.move.points.map(p => tv.pieces.reduce((a, b) => Math.hypot(b.c[0
 ok(ups.every(c => c.fm < 0.05), '2 vortices: centre pieces stand upright ' + ups.map(c => c.fm.toFixed(3)).join(','));
 ok(tv.pieces.filter(c => c.fm < 0.3).length <= 6, '2 vortices: almost every other piece leans (' + tv.pieces.filter(c => c.fm < 0.3).length + ' low)');
 ok(tv.pieces.length > 300 && tv.pieces.length < 380 && tv.pieces.every(c => c.zApex < 220), '2 vortices: ' + tv.pieces.length + ' pieces, all fit the printer height');
+// 9. cut by the piece's lean: square to its axis (tilt = lean angle, facing the lean), upright pieces cut flat
+const lc = J(PR.presets.find(p => p.key === 'twovortex').state); Object.assign(lc.piece, { truncate: 0.5, cutOn: true, cutBy: 'lean', cutAngle: 0 });
+const ml = E.build(lc, true);
+const bad = ml.pieces.filter(c => Math.abs(c.shape.cutTilt - Math.min(75 * Math.PI / 180, Math.atan(c.fm * lc.move.lean))) > 1e-6);
+ok(!bad.length, 'cut by lean: tilt = lean angle on every piece');
+ok(ml.pieces.filter(c => c.fm < 1e-6).every(c => Math.abs(c.shape.cutTilt) < 1e-4), 'cut by lean: upright centre pieces cut flat');
+ok(ml.pieces.every(c => c.fm < 1e-6 || Math.abs(Math.atan2(c.shape.cutDir[1], c.shape.cutDir[0]) - Math.atan2(c.f[1], c.f[0])) < 1e-6), 'cut by lean: faces the lean direction');
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
