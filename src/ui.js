@@ -189,7 +189,7 @@ const SURF = [['flat', 'שטוח'], ['dome', 'כיפה'], ['bowl', 'קערה'], 
 const SPREAD = [['לפי הערך', 0, 0], ['שווה', 1, 0], ['קצוות גדולים', 1, 0.6], ['אמצע גדול', 1, -0.6]];   // [label, color.even, color.ends]
 const MOVEBLEND = [['sum', 'חיבור פשוט'], ['clean', 'זרימה נקייה']];
 const MOVEMODE = [['radial', 'מעגלי (רדיאלי)'], ['linear', 'ליניארי, מצד לצד']];
-const CUTBY = [['field', 'לפי התנועה'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
+const CUTBY = [['field', 'לפי התנועה'], ['lean', 'לפי זווית החלק'], ['radial', 'מהמרכז החוצה'], ['spiral', 'ספירלה'], ['surface', 'שיפוע פני השטח'], ['fixed', 'כיוון קבוע']];
 const COLBY = [['height', 'לפי גובה'], ['gradient', 'מעבר'], ['radial', 'מהמרכז'], ['field', 'לפי תנועה'], ['random', 'אקראי']];
 const name = (list, v) => (list.find(x => x[0] === v) || [, v])[1];
 const PT = {
@@ -295,13 +295,15 @@ function renderPanel() {
     slider('שכבות', 'יותר = עיקול חלק יותר', 'piece.layers', 3, 48, 1, ''),
     slider('התמזגות לצורה אחת', 'הפאות של הבסיס נמסות בהדרגה לצורה עגולה וחלקה כלפי מעלה', 'piece.smooth', 0, 1, 0.05, ''),
     slider('קיטום', '0 = שפיץ מלא, 1 = קטום נמוך, 1.5 = קטום נמוך מאוד', 'piece.truncate', 0, 1.5, 0.05, '', { onCommit: () => renderPanel() }),
+    pc.truncate > 0 ? null : el('p', { class: 'hint' }, 'הגדרות זווית הקיטום (אופקי, לפי התנועה, לפי זווית החלק או כיוון קבוע) מופיעות כשהקיטום גדול מ-0.'),
     pc.truncate > 0 ? slider('כיפתיות', '0 = חיתוך ישר, 1 = כיפה מעוגלת', 'piece.dome', 0, 1, 0.05, '') : null,
     pc.truncate > 0 ? chips('זווית הקיטום', 'piece.cutOn', [[false, 'כבויה (מקביל לקיר)'], [true, 'פעילה']]) : null,
     pc.truncate > 0 && pc.cutOn ? el('p', { class: 'hint' }, 'משטח החיתוך נוטה ופונה לכיוון מסוים. הכיוון יכול לבוא מנקודות התנועה (מערבולת, מגנט, זרם), מהמרכז, מספירלה או משיפוע פני השטח. לכל נקודת תנועה אפשר גם להוסיף זווית משלה.') : null,
-    pc.truncate > 0 && pc.cutOn ? slider('זווית קיטום', '0 = אופקי, מקביל לקיר', 'piece.cutTilt', 0, 75, 1, '°') : null,
+    pc.truncate > 0 && pc.cutOn && pc.cutBy !== 'lean' ? slider('זווית קיטום', '0 = אופקי, מקביל לקיר', 'piece.cutTilt', 0, 75, 1, '°') : null,
     pc.truncate > 0 && pc.cutOn ? chips('מה קובע לאן המשטח פונה', 'piece.cutBy', CUTBY) : null,
     pc.truncate > 0 && pc.cutOn ? slider(pc.cutBy === 'fixed' ? 'כיוון' : 'סיבוב הכיוון', pc.cutBy === 'fixed' ? 'לאן פונה המשטח החתוך' : '180 = הפוך, 90 = לרוחב', 'piece.cutAngle', -180, 180, 1, '°') : null,
-    pc.truncate > 0 && pc.cutOn && pc.cutBy !== 'fixed' ? slider('זווית לפי עוצמה', '0 = אותה זווית בכל הלוח, 1 = הזווית גדלה איפה שההשפעה חזקה', 'piece.cutVary', 0, 1, 0.05, '') : null
+    pc.truncate > 0 && pc.cutOn && pc.cutBy === 'lean' ? el('p', { class: 'hint' }, 'לפי זווית החלק: משטח החיתוך ניצב לציר הנטוי של כל חלק, כך שהוא נוטה בדיוק כמו החלק עצמו ופונה לכיוון ההטיה. חלק שעומד ישר נחתך אופקית.') : null,
+    pc.truncate > 0 && pc.cutOn && pc.cutBy !== 'fixed' && pc.cutBy !== 'lean' ? slider('זווית לפי עוצמה', '0 = אותה זווית בכל הלוח, 1 = הזווית גדלה איפה שההשפעה חזקה', 'piece.cutVary', 0, 1, 0.05, '') : null
   ]));
 
   // 5 movement

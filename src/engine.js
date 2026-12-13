@@ -1555,7 +1555,7 @@
       pieces.forEach(c => {
         const x = c.c[0], y = c.c[1], rr = Math.min(1, Math.hypot(x / W2, y / H2));
         let a = 0, s = 1;
-        if (by === 'field') { a = c.fm > 1e-9 ? Math.atan2(c.f[1], c.f[0]) : 0; s = c.fm; }
+        if (by === 'field' || by === 'lean') { a = c.fm > 1e-9 ? Math.atan2(c.f[1], c.f[0]) : 0; s = c.fm; }
         else if (by === 'radial') { a = Math.atan2(y, x); s = rr; }
         else if (by === 'spiral') { a = Math.atan2(y, x) + Math.PI / 2 + 2 * Math.PI * rr; s = rr; }
         else if (by === 'surface') {
@@ -1567,7 +1567,9 @@
       pieces.forEach(c => {
         let [a, s] = c.cutRaw;
         if (by === 'field') s = s / Math.max(1e-6, fmax); else if (by === 'surface') s = s / Math.max(1e-12, gmax); else if (by === 'fixed') s = 1;
-        const deg = Math.max(-75, Math.min(75, ((ps.cutTilt || 0) + (c.cutAdd || 0)) * ((1 - vary) + vary * s)));
+        // 'lean': the cut is square to the piece's own leaning axis, so its tilt is the piece's lean angle
+        const deg = by === 'lean' ? Math.max(-75, Math.min(75, Math.atan(c.fm * (mv.lean || 0)) * 180 / Math.PI + (c.cutAdd || 0)))
+          : Math.max(-75, Math.min(75, ((ps.cutTilt || 0) + (c.cutAdd || 0)) * ((1 - vary) + vary * s)));
         c.shape.cutTilt = deg * Math.PI / 180; c.shape.cutDir = [Math.cos(a + off), Math.sin(a + off)];
         delete c.cutRaw;
       });
