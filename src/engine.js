@@ -639,6 +639,13 @@
     else d = Math.hypot(x - p.x, y - p.y);
     return d <= R ? 1 : d >= R + F ? 0 : 1 - smooth((d - R) / F);
   }
+  // a vortex's opening at distance r: p.opening at the centre, turning smoothly to p.openOut (when set) at the
+  // end of its reach (radius + fade), so it can swirl tightly round its centre and spread out toward the edges
+  function openingAt(p, r) {
+    const o = p.opening || 0;
+    if (p.openOut === undefined || p.openOut === null) return o;
+    return o + (p.openOut - o) * smooth(r / Math.max(1, p.radius + p.fade));
+  }
   function fieldAt(points, x, y, mode) {
     let vx = 0, vy = 0;
     for (const p of points) {
@@ -648,7 +655,7 @@
       let ux = 0, uy = 0;
       const rx = r > 1e-6 ? dx / r : 0, ry = r > 1e-6 ? dy / r : 0;
       if (p.type === 'vortex') {
-        const phi = (p.opening || 0) * Math.PI / 2;
+        const phi = openingAt(p, r) * Math.PI / 2;
         const tx = -ry, ty = rx;
         ux = tx * Math.cos(phi) + rx * Math.sin(phi);
         uy = ty * Math.cos(phi) + ry * Math.sin(phi);
@@ -681,7 +688,7 @@
       const rx = r > 1e-6 ? dx / r : 0, ry = r > 1e-6 ? dy / r : 0, sg = Math.sign(p.strength), reach = Math.max(1, p.radius + p.fade);
       let ux = 0, uy = 0, k = w;
       if (p.type === 'vortex' || p.type === 'magnet') {
-        if (p.type === 'vortex') { const phi = (p.opening || 0) * Math.PI / 2; ux = -ry * Math.cos(phi) + rx * Math.sin(phi); uy = rx * Math.cos(phi) + ry * Math.sin(phi); }
+        if (p.type === 'vortex') { const phi = openingAt(p, r) * Math.PI / 2; ux = -ry * Math.cos(phi) + rx * Math.sin(phi); uy = rx * Math.cos(phi) + ry * Math.sin(phi); }
         else { ux = -rx; uy = -ry; }
         k *= Math.pow(reach / (r + reach * 0.04), pw);
         const core = Math.max(1, p.core ?? mv.core ?? 12);

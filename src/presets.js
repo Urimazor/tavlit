@@ -78,6 +78,25 @@
       })
     },
     {
+      // Uri's reference photo, measured (2026-12-13): 200x150 cm, pointy-top hexes 10 cm across (about 20 x 17),
+      // two vortices turning the same way: the left one 46 cm left of centre and a little low, the other at the
+      // centre. Only their centre cells stand upright; everything else leans the same way round them and spirals
+      // outward to the edges. Plain straight spikes (no curve, twist or spiral), heights low at the corners.
+      key: 'twovortex', label: '2 מערבולות',
+      state: P({
+        name: '2 מערבולות',
+        piece: { curve: 0, twist: 0, spiral: 0, profile: 1, layers: 10, smooth: 0.3 },
+        shape: { type: 'rect', w: 2000, h: 1500, rim: 8 },
+        tess: { type: 'hex', size: 100, relax: 0, seed: 1, twist: 0, center: 8, minFrac: 0.35 },
+        surface: { type: 'dome', minH: 45, depth: 25, freq: 2, angle: 0, seed: 1, ring: 0.6 },
+        move: { mode: 'radial', blend: 'clean', even: 1, sharp: 0.7, core: 55, lean: 1.25, pull: 0.6, points: [
+          { type: 'vortex', x: -492, y: -76, strength: 1, radius: 350, fade: 1000, opening: 0.1, openOut: 0.7, angle: 0 },
+          { type: 'vortex', x: -42, y: 10.6, strength: 1, radius: 350, fade: 1000, opening: 0.1, openOut: 0.7, angle: 0 }
+        ] },
+        color: { by: 'field', bands: ['#f2c46d', '#f4a383', '#f2711c', '#d8401f'], angle: 0, seed: 1, reverse: true, even: 1 }
+      })
+    },
+    {
       // after Uri's reference photo (2026-12-13): hex cells, curved spikes that swirl round a few clear vortex
       // centres, one coherent flow between them, light in the middle to red at the edge
       key: 'vortices', label: 'מערבולות (זרימה נקייה)',
@@ -85,7 +104,7 @@
         name: 'מערבולות',
         piece: { curve: 0.7, twist: 0, spiral: 0, profile: 1.15, layers: 14, smooth: 0.5 },
         shape: { type: 'rect', w: 560, h: 430, rim: 6 },
-        tess: { type: 'hex', size: 24, relax: 0, seed: 1, twist: 0, center: 8, minFrac: 0.35, rot: 90 },
+        tess: { type: 'hex', size: 24, relax: 0, seed: 1, twist: 0, center: 8, minFrac: 0.35 },
         surface: { type: 'dome', minH: 12, depth: 10, freq: 2, angle: 0, seed: 1, ring: 0.6 },
         move: { mode: 'radial', blend: 'clean', even: 1, sharp: 0.35, core: 14, lean: 1.1, pull: 0.25, points: [
           { type: 'vortex', x: -110, y: -20, strength: 1, radius: 40, fade: 200, opening: -0.15, angle: 0 },
